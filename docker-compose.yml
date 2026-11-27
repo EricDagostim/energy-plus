@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: energyplus-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-energyplus}
+      POSTGRES_USER: ${DB_USERNAME:-energyplus}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-energyplus}
+    ports:
+      - "5432:5432"
+    volumes:
+      - energyplus-data:/var/lib/postgresql/data
+
+volumes:
+  energyplus-data:
