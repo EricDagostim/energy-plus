@@ -34,6 +34,7 @@ A documentação (README) e a carta-desafio são divididas entre os três.
 
 - Java 21
 - Spring Boot (Spring Web, Spring Data JPA, Bean Validation)
+- Spring Security com OAuth2 Resource Server (autenticação por JWT)
 - PostgreSQL
 - Docker e Docker Compose (para subir o banco localmente)
 - Maven
@@ -216,4 +217,101 @@ As listagens terão paginação (`page`, `size`), ordenação (`sort=campo,asc|d
 
 ## Como executar
 
-As instruções de execução (variáveis de ambiente, banco de dados e comandos) serão adicionadas junto com a API base na entrega E2.
+Pré-requisitos: Java 21 e Docker.
+
+1. Suba o banco de dados:
+
+```bash
+docker compose up -d
+```
+
+2. Gere um segredo para assinar os tokens (mínimo de 256 bits, em Base64) e inicie a API:
+
+```bash
+export JWT_SECRET=$(openssl rand -base64 32)
+./mvnw spring-boot:run
+```
+
+A API sobe em `http://localhost:8080`. Sem a variável `JWT_SECRET` a aplicação não inicia.
+
+### Variáveis de ambiente
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `JWT_SECRET` | (obrigatória) | Segredo usado para assinar e validar os tokens JWT (HS256), em Base64 |
+| `JWT_EXPIRACAO_SEGUNDOS` | `3600` | Tempo de validade do token |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/energyplus` | URL do banco |
+| `DB_USERNAME` | `energyplus` | Usuário do banco |
+| `DB_PASSWORD` | `energyplus` | Senha do banco |
+
+## Autenticação
+
+Todas as rotas exigem um token JWT, exceto `POST /auth/register` e `POST /auth/login`.
+
+- Sem token, ou com token inválido/expirado, a resposta é **401 Unauthorized**.
+- Cada cliente só enxerga e altera as próprias unidades consumidoras e as leituras delas. Acessar uma unidade de outro cliente retorna **403 Forbidden**.
+- A senha é armazenada apenas como hash BCrypt e nunca é devolvida nas respostas.
+
+### 1. Cadastrar e receber o token
+
+```bash
+curl -X POST http://localhost:8080/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"nome":"Ana Souza","documento":"12345678901","tipo":"PESSOA_FISICA","email":"ana@email.com","senha":"senhaForte123"}'
+```
+
+Resposta `201 Created`:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "tipo": "Bearer",
+  "expiraEmSegundos": 3600,
+  "cliente": { "id": 1, "nome": "Ana Souza", "email": "ana@email.com", "...": "..." }
+}
+```
+
+### 2. Fazer login (quando o token expirar)
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ana@email.com","senha":"senhaForte123"}'
+```
+
+Devolve `200 OK` com o mesmo formato. E-mail ou senha errados retornam `401`.
+
+### 3. Usar o token
+
+Envie o token no cabeçalho `Authorization` com o prefixo `Bearer`:
+
+```bash
+TOKEN="eyJhbGciOiJIUzI1NiJ9..."
+
+curl http://localhost:8080/unidades -H "Authorization: Bearer $TOKEN"
+```
+
+A unidade é vinculada automaticamente ao cliente do token, então o corpo não leva `clienteId`:
+
+```bash
+curl -X POST http://localhost:8080/unidades \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"codigoInstalacao":"INST-001","logradouro":"Rua A","numero":"10","cidade":"Criciúma","uf":"SC","cep":"88800000","classe":"RESIDENCIAL","tipoLigacao":"MONOFASICA","ativa":true}'
+
+curl -X POST http://localhost:8080/leituras \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"unidadeId":1,"dataLeitura":"2026-11-01","valorMedidor":1185.5,"tipo":"REAL"}'
+
+curl "http://localhost:8080/leituras?unidadeId=1" -H "Authorization: Bearer $TOKEN"
+```
+
+### Respostas esperadas
+
+| Situação | Status |
+|---|---|
+| Cadastro, criação de unidade ou de leitura | 201 |
+| Login, listagem, consulta e alteração dos próprios recursos | 200 |
+| Requisição sem token ou com token inválido | 401 |
+| Login com e-mail ou senha incorretos | 401 |
+| Consultar, alterar ou lançar leitura em unidade de outro cliente | 403 |
+| Unidade inexistente | 404 |
