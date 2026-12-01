@@ -1,6 +1,7 @@
 package br.com.energyplus.mapper;
 
 import br.com.energyplus.dto.ClienteResponseDto;
+import br.com.energyplus.dto.ClienteResumoDto;
 import br.com.energyplus.dto.RegistroRequestDto;
 import br.com.energyplus.model.Cliente;
 import org.springframework.stereotype.Component;
@@ -28,5 +29,9 @@ public class ClienteMapper {
                 cliente.getTelefone(),
                 cliente.getDataCadastro()
         );
+    }
+
+    public ClienteResumoDto toResumo(Cliente cliente) {
+        return new ClienteResumoDto(cliente.getId(), cliente.getNome(), cliente.getTipo());
     }
 }
