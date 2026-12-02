@@ -143,16 +143,35 @@ public class LeituraService {
         if (leituraRepository.existsByUnidadeConsumidoraIdAndDataLeitura(unidade.getId(), dto.dataLeitura())) {
             throw new ConflitoException("A unidade já possui uma leitura nesta data");
         }
-        BigDecimal valorAnterior = leituraRepository
-                .findFirstByUnidadeConsumidoraIdAndDataLeituraBeforeOrderByDataLeituraDesc(unidade.getId(), dto.dataLeitura())
-                .map(Leitura::getValorMedidor)
-                .orElse(dto.valorMedidor());
-        if (dto.valorMedidor().compareTo(valorAnterior) < 0) {
+
+        Leitura anterior = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndDataLeituraBeforeOrderByDataLeituraDesc(
+                        unidade.getId(), dto.dataLeitura())
+                .orElse(null);
+        Leitura seguinte = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndDataLeituraAfterOrderByDataLeituraAsc(
+                        unidade.getId(), dto.dataLeitura())
+                .orElse(null);
+
+        if (anterior != null && dto.valorMedidor().compareTo(anterior.getValorMedidor()) < 0) {
             throw new RegraNegocioException("O valor do medidor não pode ser menor que o da leitura anterior");
         }
+        if (seguinte != null && dto.valorMedidor().compareTo(seguinte.getValorMedidor()) > 0) {
+            throw new RegraNegocioException("O valor do medidor não pode ser maior que o da leitura seguinte");
+        }
+
         Leitura leitura = leituraMapper.toEntity(dto);
         leitura.setUnidadeConsumidora(unidade);
-        leitura.setConsumoKwh(dto.valorMedidor().subtract(valorAnterior));
-        return leituraMapper.toResponse(leituraRepository.save(leitura));
+        leitura.setConsumoKwh(anterior == null
+                ? BigDecimal.ZERO
+                : dto.valorMedidor().subtract(anterior.getValorMedidor()));
+
+        Leitura salva = leituraRepository.save(leitura);
+
+        if (seguinte != null) {
+            seguinte.setConsumoKwh(seguinte.getValorMedidor().subtract(dto.valorMedidor()));
+        }
+
+        return leituraMapper.toResponse(salva);
     }
 }
