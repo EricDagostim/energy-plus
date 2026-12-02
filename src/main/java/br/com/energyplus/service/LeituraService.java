@@ -2,7 +2,9 @@ package br.com.energyplus.service;
 
 import br.com.energyplus.dto.LeituraRequestDto;
 import br.com.energyplus.dto.LeituraResponseDto;
+import br.com.energyplus.exception.AcessoNegadoException;
 import br.com.energyplus.exception.ConflitoException;
+import br.com.energyplus.exception.RecursoNaoEncontradoException;
 import br.com.energyplus.exception.RegraNegocioException;
 import br.com.energyplus.mapper.LeituraMapper;
 import br.com.energyplus.model.Leitura;
@@ -36,6 +38,20 @@ public class LeituraService {
         }
         unidadeService.buscarDoCliente(unidadeId, clienteId);
         return leituraRepository.findByUnidadeConsumidoraId(unidadeId, pageable).map(leituraMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public LeituraResponseDto buscar(Long id, Long clienteId) {
+        return leituraMapper.toResponse(buscarDoCliente(id, clienteId));
+    }
+
+    Leitura buscarDoCliente(Long id, Long clienteId) {
+        Leitura leitura = leituraRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Leitura não encontrada"));
+        if (!leitura.getUnidadeConsumidora().getCliente().getId().equals(clienteId)) {
+            throw new AcessoNegadoException("A leitura não pertence ao cliente autenticado");
+        }
+        return leitura;
     }
 
     @Transactional
