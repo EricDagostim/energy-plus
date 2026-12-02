@@ -187,6 +187,9 @@ classDiagram
 - Não podem existir duas unidades com o mesmo código de instalação (409 Conflict).
 - Uma unidade só pode ter uma leitura por data (409 Conflict).
 - O valor do medidor não pode ser menor que o da leitura anterior da mesma unidade (422 Unprocessable Entity).
+- O valor do medidor também não pode ser maior que o da leitura seguinte da mesma unidade (422 Unprocessable Entity).
+- Ao criar, alterar ou excluir uma leitura, o consumo da leitura seguinte é recalculado pela API.
+- A leitura não pode ser transferida para outra unidade consumidora (422 Unprocessable Entity).
 - O consumo da leitura é calculado pela API; na primeira leitura de uma unidade o consumo é zero.
 - Não é possível excluir um cliente que ainda tem unidades (409 Conflict).
 - Quando a tarifa tem fim de vigência, ele deve ser posterior ao início (422 Unprocessable Entity).
@@ -412,3 +415,69 @@ curl "http://localhost:8080/leituras?unidadeId=1" -H "Authorization: Bearer $TOK
 | Login com e-mail ou senha incorretos | 401 |
 | Consultar, alterar ou lançar leitura em unidade de outro cliente | 403 |
 | Unidade inexistente | 404 |
+| Exclusão de leitura | 204 |
+| Data de leitura repetida na mesma unidade | 409 |
+| Valor do medidor fora do intervalo entre leituras | 422 |
+
+### 4. Consultar, alterar e excluir leituras
+
+As rotas de leitura operam apenas sobre as unidades do cliente autenticado:
+
+| Rota | Descrição | Respostas |
+|---|---|---|
+| `GET /leituras/{id}` | Consulta uma leitura | 200, 403, 404 |
+| `PUT /leituras/{id}` | Corrige data, valor do medidor, tipo e observação | 200, 400, 403, 404, 409, 422 |
+| `DELETE /leituras/{id}` | Exclui uma leitura | 204, 403, 404 |
+
+- O `unidadeId` é obrigatório no corpo do `PUT`, mas deve ser igual ao da leitura; a leitura não pode ser transferida para outra unidade.
+- Ao criar uma leitura entre duas existentes, o consumo da leitura seguinte é recalculado.
+- Ao alterar uma leitura, o consumo dela e o da seguinte são recalculados. Ao excluir, o consumo da seguinte é recalculado.
+- O valor do medidor deve ficar entre o da leitura anterior e o da seguinte; caso contrário, a resposta é 422.
+
+### 5. Respostas de erro de autenticação e autorização
+
+As respostas 401 e 403 usam `ProblemDetail` e `Content-Type: application/problem+json`. O 401 mantém o cabeçalho `WWW-Authenticate: Bearer`.
+
+Requisição sem token:
+
+```bash
+curl -i http://localhost:8080/leituras
+```
+
+```http
+HTTP/1.1 401
+Content-Type: application/problem+json
+WWW-Authenticate: Bearer
+
+{
+  "type": "about:blank",
+  "title": "Não autorizado",
+  "status": 401,
+  "detail": "Autenticação necessária",
+  "instance": "/leituras"
+}
+```
+
+Token inválido ou expirado:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Não autorizado",
+  "status": 401,
+  "detail": "Token inválido ou expirado",
+  "instance": "/leituras"
+}
+```
+
+Leitura de outro cliente:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Acesso negado",
+  "status": 403,
+  "detail": "A leitura não pertence ao cliente autenticado",
+  "instance": "/leituras/1"
+}
+```
