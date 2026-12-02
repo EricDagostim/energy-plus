@@ -16,5 +16,11 @@ public interface LeituraRepository extends JpaRepository<Leitura, Long> {
 
     boolean existsByUnidadeConsumidoraIdAndDataLeitura(Long unidadeId, LocalDate dataLeitura);
 
+    boolean existsByUnidadeConsumidoraIdAndDataLeituraAndIdNot(Long unidadeId, LocalDate dataLeitura, Long id);
+
     Optional<Leitura> findFirstByUnidadeConsumidoraIdAndDataLeituraBeforeOrderByDataLeituraDesc(Long unidadeId, LocalDate dataLeitura);
+
+    Optional<Leitura> findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraBeforeOrderByDataLeituraDesc(Long unidadeId, Long id, LocalDate dataLeitura);
+
+    Optional<Leitura> findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraAfterOrderByDataLeituraAsc(Long unidadeId, Long id, LocalDate dataLeitura);
 }

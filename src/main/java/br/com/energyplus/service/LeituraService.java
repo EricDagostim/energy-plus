@@ -55,6 +55,66 @@ public class LeituraService {
     }
 
     @Transactional
+    public LeituraResponseDto atualizar(Long id, LeituraRequestDto dto, Long clienteId) {
+        Leitura leitura = buscarDoCliente(id, clienteId);
+        Long unidadeId = leitura.getUnidadeConsumidora().getId();
+
+        if (!unidadeId.equals(dto.unidadeId())) {
+            throw new RegraNegocioException("A leitura não pode ser transferida para outra unidade consumidora");
+        }
+
+        if (leituraRepository.existsByUnidadeConsumidoraIdAndDataLeituraAndIdNot(
+                unidadeId, dto.dataLeitura(), id)) {
+            throw new ConflitoException("A unidade já possui uma leitura nesta data");
+        }
+
+        Leitura anteriorAntiga = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraBeforeOrderByDataLeituraDesc(
+                        unidadeId, id, leitura.getDataLeitura())
+                .orElse(null);
+        Leitura seguinteAntiga = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraAfterOrderByDataLeituraAsc(
+                        unidadeId, id, leitura.getDataLeitura())
+                .orElse(null);
+
+        Leitura anteriorNova = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraBeforeOrderByDataLeituraDesc(
+                        unidadeId, id, dto.dataLeitura())
+                .orElse(null);
+        Leitura seguinteNova = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraAfterOrderByDataLeituraAsc(
+                        unidadeId, id, dto.dataLeitura())
+                .orElse(null);
+
+        if (anteriorNova != null
+                && dto.valorMedidor().compareTo(anteriorNova.getValorMedidor()) < 0) {
+            throw new RegraNegocioException("O valor do medidor não pode ser menor que o da leitura anterior");
+        }
+        if (seguinteNova != null
+                && dto.valorMedidor().compareTo(seguinteNova.getValorMedidor()) > 0) {
+            throw new RegraNegocioException("O valor do medidor não pode ser maior que o da leitura seguinte");
+        }
+
+        leituraMapper.atualizar(leitura, dto);
+        leitura.setConsumoKwh(anteriorNova == null
+                ? BigDecimal.ZERO
+                : dto.valorMedidor().subtract(anteriorNova.getValorMedidor()));
+
+        if (seguinteNova != null) {
+            seguinteNova.setConsumoKwh(seguinteNova.getValorMedidor().subtract(dto.valorMedidor()));
+        }
+
+        if (seguinteAntiga != null
+                && (seguinteNova == null || !seguinteAntiga.getId().equals(seguinteNova.getId()))) {
+            seguinteAntiga.setConsumoKwh(anteriorAntiga == null
+                    ? BigDecimal.ZERO
+                    : seguinteAntiga.getValorMedidor().subtract(anteriorAntiga.getValorMedidor()));
+        }
+
+        return leituraMapper.toResponse(leitura);
+    }
+
+    @Transactional
     public LeituraResponseDto criar(LeituraRequestDto dto, Long clienteId) {
         UnidadeConsumidora unidade = unidadeService.buscarDoCliente(dto.unidadeId(), clienteId);
         if (leituraRepository.existsByUnidadeConsumidoraIdAndDataLeitura(unidade.getId(), dto.dataLeitura())) {
