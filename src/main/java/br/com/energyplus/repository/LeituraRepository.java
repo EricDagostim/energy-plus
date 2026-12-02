@@ -14,6 +14,8 @@ public interface LeituraRepository extends JpaRepository<Leitura, Long> {
 
     Page<Leitura> findByUnidadeConsumidoraClienteId(Long clienteId, Pageable pageable);
 
+    boolean existsByUnidadeConsumidoraId(Long unidadeId);
+
     boolean existsByUnidadeConsumidoraIdAndDataLeitura(Long unidadeId, LocalDate dataLeitura);
 
     Optional<Leitura> findFirstByUnidadeConsumidoraIdAndDataLeituraBeforeOrderByDataLeituraDesc(Long unidadeId, LocalDate dataLeitura);
