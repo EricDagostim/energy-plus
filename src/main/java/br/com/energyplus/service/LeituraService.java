@@ -115,6 +115,29 @@ public class LeituraService {
     }
 
     @Transactional
+    public void excluir(Long id, Long clienteId) {
+        Leitura leitura = buscarDoCliente(id, clienteId);
+        Long unidadeId = leitura.getUnidadeConsumidora().getId();
+
+        Leitura anterior = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraBeforeOrderByDataLeituraDesc(
+                        unidadeId, id, leitura.getDataLeitura())
+                .orElse(null);
+        Leitura seguinte = leituraRepository
+                .findFirstByUnidadeConsumidoraIdAndIdNotAndDataLeituraAfterOrderByDataLeituraAsc(
+                        unidadeId, id, leitura.getDataLeitura())
+                .orElse(null);
+
+        leituraRepository.delete(leitura);
+
+        if (seguinte != null) {
+            seguinte.setConsumoKwh(anterior == null
+                    ? BigDecimal.ZERO
+                    : seguinte.getValorMedidor().subtract(anterior.getValorMedidor()));
+        }
+    }
+
+    @Transactional
     public LeituraResponseDto criar(LeituraRequestDto dto, Long clienteId) {
         UnidadeConsumidora unidade = unidadeService.buscarDoCliente(dto.unidadeId(), clienteId);
         if (leituraRepository.existsByUnidadeConsumidoraIdAndDataLeitura(unidade.getId(), dto.dataLeitura())) {

@@ -11,6 +11,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,6 +48,12 @@ public class LeituraController {
     public LeituraResponseDto atualizar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
                                         @RequestBody @Valid LeituraRequestDto dto) {
         return leituraService.atualizar(id, dto, Long.valueOf(jwt.getSubject()));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        leituraService.excluir(id, Long.valueOf(jwt.getSubject()));
     }
 
     @PostMapping
