@@ -9,6 +9,8 @@ public interface UnidadeConsumidoraRepository extends JpaRepository<UnidadeConsu
 
     Page<UnidadeConsumidora> findByClienteId(Long clienteId, Pageable pageable);
 
+    boolean existsByClienteId(Long clienteId);
+
     boolean existsByCodigoInstalacao(String codigoInstalacao);
 
     boolean existsByCodigoInstalacaoAndIdNot(String codigoInstalacao, Long id);
