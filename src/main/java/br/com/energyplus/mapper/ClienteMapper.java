@@ -1,5 +1,6 @@
 package br.com.energyplus.mapper;
 
+import br.com.energyplus.dto.ClienteRequestDto;
 import br.com.energyplus.dto.ClienteResponseDto;
 import br.com.energyplus.dto.ClienteResumoDto;
 import br.com.energyplus.dto.RegistroRequestDto;
@@ -17,6 +18,14 @@ public class ClienteMapper {
         cliente.setEmail(dto.email());
         cliente.setTelefone(dto.telefone());
         return cliente;
+    }
+
+    public void atualizar(Cliente cliente, ClienteRequestDto dto) {
+        cliente.setNome(dto.nome());
+        cliente.setDocumento(dto.documento());
+        cliente.setTipo(dto.tipo());
+        cliente.setEmail(dto.email());
+        cliente.setTelefone(dto.telefone());
     }
 
     public ClienteResponseDto toResponse(Cliente cliente) {

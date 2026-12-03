@@ -405,6 +405,20 @@ curl -X POST http://localhost:8080/leituras \
 curl "http://localhost:8080/leituras?unidadeId=1" -H "Authorization: Bearer $TOKEN"
 ```
 
+O cliente também consulta, corrige e exclui o próprio cadastro, e exclui as unidades dele. O `PUT` do cliente não aceita senha:
+
+```bash
+curl http://localhost:8080/clientes/1 -H "Authorization: Bearer $TOKEN"
+
+curl -X PUT http://localhost:8080/clientes/1 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"nome":"Ana Souza","documento":"12345678901","tipo":"PESSOA_FISICA","email":"ana@email.com","telefone":"48999999999"}'
+
+curl -X DELETE http://localhost:8080/unidades/1 -H "Authorization: Bearer $TOKEN"
+
+curl -X DELETE http://localhost:8080/clientes/1 -H "Authorization: Bearer $TOKEN"
+```
+
 ### Respostas esperadas
 
 | Situação | Status |
@@ -481,3 +495,10 @@ Leitura de outro cliente:
   "instance": "/leituras/1"
 }
 ```
+| Consultar, alterar ou excluir o cadastro de outro cliente | 403 |
+| Excluir unidade de outro cliente | 403 |
+| Cliente inexistente | 404 |
+| Excluir o próprio cliente ou uma unidade sem impedimentos | 204 |
+| Alterar cliente com e-mail ou documento de outro cliente | 409 |
+| Excluir cliente que ainda tem unidades | 409 |
+| Excluir unidade que já tem leituras | 409 |

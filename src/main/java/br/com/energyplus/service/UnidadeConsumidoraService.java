@@ -8,6 +8,7 @@ import br.com.energyplus.exception.RecursoNaoEncontradoException;
 import br.com.energyplus.mapper.UnidadeConsumidoraMapper;
 import br.com.energyplus.model.UnidadeConsumidora;
 import br.com.energyplus.repository.ClienteRepository;
+import br.com.energyplus.repository.LeituraRepository;
 import br.com.energyplus.repository.UnidadeConsumidoraRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,13 +20,16 @@ public class UnidadeConsumidoraService {
 
     private final UnidadeConsumidoraRepository unidadeRepository;
     private final ClienteRepository clienteRepository;
+    private final LeituraRepository leituraRepository;
     private final UnidadeConsumidoraMapper unidadeMapper;
 
     public UnidadeConsumidoraService(UnidadeConsumidoraRepository unidadeRepository,
                                      ClienteRepository clienteRepository,
+                                     LeituraRepository leituraRepository,
                                      UnidadeConsumidoraMapper unidadeMapper) {
         this.unidadeRepository = unidadeRepository;
         this.clienteRepository = clienteRepository;
+        this.leituraRepository = leituraRepository;
         this.unidadeMapper = unidadeMapper;
     }
 
@@ -57,6 +61,15 @@ public class UnidadeConsumidoraService {
         }
         unidadeMapper.atualizar(unidade, dto);
         return unidadeMapper.toResponse(unidade);
+    }
+
+    @Transactional
+    public void excluir(Long id, Long clienteId) {
+        UnidadeConsumidora unidade = buscarDoCliente(id, clienteId);
+        if (leituraRepository.existsByUnidadeConsumidoraId(id)) {
+            throw new ConflitoException("Não é possível excluir uma unidade que já tem leituras");
+        }
+        unidadeRepository.delete(unidade);
     }
 
     UnidadeConsumidora buscarDoCliente(Long id, Long clienteId) {
