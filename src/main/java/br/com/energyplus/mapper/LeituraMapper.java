@@ -17,6 +17,13 @@ public class LeituraMapper {
         return leitura;
     }
 
+    public void atualizar(Leitura leitura, LeituraRequestDto dto) {
+        leitura.setDataLeitura(dto.dataLeitura());
+        leitura.setValorMedidor(dto.valorMedidor());
+        leitura.setTipo(dto.tipo());
+        leitura.setObservacao(dto.observacao());
+    }
+
     public LeituraResponseDto toResponse(Leitura leitura) {
         return new LeituraResponseDto(
                 leitura.getId(),
